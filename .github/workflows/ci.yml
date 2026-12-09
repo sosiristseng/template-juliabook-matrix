@@ -15,10 +15,12 @@ env:
   CACHE_NUM: '1'
   JULIA_CI: 'true'
   JULIA_NUM_THREADS: 'auto'
+  JULIA_MAX_NUM_PRECOMPILE_FILES: '50'
   OPENBLAS_NUM_THREADS: '1'
   NBCACHE: '.cache'
   PY_VER: '3.14'
-  JULIA_CONDAPKG_ENV: '@mpl'
+  JULIA_CONDAPKG_BACKEND: 'Null'
+  JULIA_CONDAPKG_OFFLINE: 'true'
 
 jobs:
   setup:
@@ -42,8 +44,7 @@ jobs:
       id: hash
       run: |
         echo "jl=${{ runner.os }}-${{ runner.arch }}-julia-${{ steps.julia-version.outputs.resolved }}" >> "$GITHUB_OUTPUT"
-        echo "env=${{ env.CACHE_NUM }}-${{ hashFiles('Project.toml', 'Manifest.toml', 'Startup/**') }}" >> "$GITHUB_OUTPUT"
-        echo "os=${{ runner.os }}" >> "$GITHUB_OUTPUT"
+        echo "env=${{ env.CACHE_NUM }}-${{ hashFiles('Project.toml', 'Manifest.toml', 'Startup/**', 'requirements.txt') }}" >> "$GITHUB_OUTPUT"
     - name: Setup Julia
       uses: julia-actions/setup-julia@v3
       with:
@@ -89,6 +90,17 @@ jobs:
         with:
           path: ${{ env.NBCACHE }}
           key: notebook-${{ needs.setup.outputs.env }}-${{ hashFiles(env.NB) }}
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        if: ${{ steps.nb-cache.outputs.cache-hit != 'true' }}
+        with:
+          python-version: '3.x'
+      - name: Install the latest version of uv
+        if: ${{ steps.nb-cache.outputs.cache-hit != 'true' }}
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install Python deps
+        if: ${{ steps.nb-cache.outputs.cache-hit != 'true' }}
+        run: uv pip install --system -r requirements.txt
       - name: Setup Julia
         uses: julia-actions/setup-julia@v3
         if: ${{ steps.nb-cache.outputs.cache-hit != 'true' }}
@@ -101,7 +113,7 @@ jobs:
         with:
           path: ~/.julia
           key: ${{ needs.setup.outputs.jl }}
-      - name: Execute notebook
+      - name: Run notebooks
         if: ${{ steps.nb-cache.outputs.cache-hit != 'true' }}
         run: julia --color=yes --project=@. .github/ci.jl
       - name: Convert artifact Name
