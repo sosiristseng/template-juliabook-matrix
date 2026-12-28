@@ -32,3 +32,4 @@ LocalPreferences.toml
 *.ipynb
 .cache/
 _build/
+tmp/
